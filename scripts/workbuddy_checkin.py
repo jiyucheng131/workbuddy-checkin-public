@@ -1043,3 +1043,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# Compatibility alias used by run_growth_ci.py
+dispatch_notify = _dispatch_channels
