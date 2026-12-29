@@ -1,0 +1,55 @@
+name: GitHub 热门项目推荐日报
+
+on:
+  schedule:
+    # UTC 01:00 = 北京时间 09:00 每天
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: trending-digest
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    name: 抓取 GitHub 日榜并推送微信推荐报告
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+
+    steps:
+      - name: 检查推送凭据
+        run: |
+          if [ -z "$SERVERCHAN_SENDKEY" ]; then
+            echo "::error::未配置 SERVERCHAN_SENDKEY，请在仓库 Secrets 中添加 Server酱 SendKey"
+            exit 1
+          fi
+          echo "✓ 微信推送通道已配置（内容不外显）"
+
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖
+        run: python -m pip install -q requests lxml
+
+      - name: 抓取 GitHub Trending 日榜
+        run: python scripts/trending/fetch_trending.py --period daily --limit 20 --output-dir ./output/github-trending
+
+      - name: 生成中文推荐报告并推送微信
+        run: python scripts/trending/push_digest.py --snapshot ./output/github-trending/latest.json
+
+      - name: 上传报告附件（Markdown / CSV / HTML / JSON）
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-trending-report
+          path: output/github-trending/latest.*
